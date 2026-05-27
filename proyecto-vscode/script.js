@@ -1,27 +1,8 @@
 /*
-  StudyFlow - Laboratorio de pruebas de interacción
-
-  Este archivo tiene errores intencionales.
-  No los corrijas al azar. Primero prueba, observa, detecta, ubica,
-  corrige y vuelve a probar.
-
-  Secciones del archivo:
-  1. Conexión con HTML
-  2. Datos de la aplicación
-  3. Eventos
-  4. Validaciones
-  5. Crear y guardar tarea
-  6. Dibujar tareas en pantalla
-  7. Completar, eliminar y filtrar
-  8. Contadores y mensajes
+  StudyFlow - versión corregida
 */
 
-// =====================================================
-// 1. CONEXIÓN CON HTML
-// =====================================================
-
-// Este selector se usa para capturar el formulario.
-const formulario = document.querySelector("#formularioTareas");
+const formulario = document.querySelector("#formTareas");
 
 const nombreTarea = document.querySelector("#nombreTarea");
 const asignatura = document.querySelector("#asignatura");
@@ -44,16 +25,8 @@ const btnLimpiarFormulario = document.querySelector("#btnLimpiarFormulario");
 const btnLimpiarCompletadas = document.querySelector("#btnLimpiarCompletadas");
 const botonesFiltro = document.querySelectorAll(".filtro");
 
-// =====================================================
-// 2. DATOS DE LA APLICACIÓN
-// =====================================================
-
 let tareas = [];
 let filtroActual = "todas";
-
-// =====================================================
-// 3. EVENTOS
-// =====================================================
 
 formulario.addEventListener("submit", function (evento) {
   evento.preventDefault();
@@ -71,10 +44,15 @@ formulario.addEventListener("submit", function (evento) {
 
 btnLimpiarFormulario.addEventListener("click", function () {
   formulario.reset();
+  limpiarErrores();
+  mostrarMensaje("", "");
 });
 
 btnLimpiarCompletadas.addEventListener("click", function () {
-  tareas = [];
+  tareas = tareas.filter(function (tarea) {
+    return !tarea.completada;
+  });
+
   dibujarTareas();
   actualizarContadores();
   mostrarMensaje("Se limpiaron las tareas completadas.", "exito");
@@ -93,14 +71,10 @@ botonesFiltro.forEach(function (boton) {
   });
 });
 
-// =====================================================
-// 4. VALIDACIONES
-// =====================================================
-
 function formularioEsValido() {
   let esValido = true;
 
-  if (nombreTarea.value === "") {
+  if (nombreTarea.value.trim() === "") {
     errorNombre.textContent = "Escribe el nombre de la tarea.";
     esValido = false;
   }
@@ -115,10 +89,16 @@ function formularioEsValido() {
     esValido = false;
   } else {
     const hoy = obtenerFechaHoy();
-    if (fechaEntrega.value <= hoy) {
+
+    if (fechaEntrega.value < hoy) {
       errorFecha.textContent = "La fecha no puede ser anterior a hoy.";
       esValido = false;
     }
+  }
+
+  if (prioridad.value === "") {
+    errorPrioridad.textContent = "Selecciona una prioridad.";
+    esValido = false;
   }
 
   return esValido;
@@ -132,10 +112,6 @@ function obtenerFechaHoy() {
   return `${anio}-${mes}-${dia}`;
 }
 
-// =====================================================
-// 5. CREAR Y GUARDAR TAREA
-// =====================================================
-
 function agregarTarea() {
   const nuevaTarea = {
     id: Date.now(),
@@ -143,17 +119,13 @@ function agregarTarea() {
     asignatura: asignatura.value,
     fecha: fechaEntrega.value,
     prioridad: prioridad.value,
-    completada: true
+    completada: false
   };
 
   tareas.push(nuevaTarea);
   dibujarTareas();
   actualizarContadores();
 }
-
-// =====================================================
-// 6. DIBUJAR TAREAS EN PANTALLA
-// =====================================================
 
 function dibujarTareas() {
   listaTareas.innerHTML = "";
@@ -165,7 +137,7 @@ function dibujarTareas() {
     return;
   }
 
-  tareasFiltradas.forEach(function (tarea, indice) {
+  tareasFiltradas.forEach(function (tarea) {
     const item = document.createElement("li");
     item.className = tarea.completada ? "tarea completada" : "tarea";
 
@@ -175,14 +147,14 @@ function dibujarTareas() {
         <p class="tarea__meta">
           Asignatura: ${tarea.asignatura} ·
           Fecha: ${tarea.fecha} ·
-          Prioridad: ${tarea.prioridad || "Sin prioridad"}
+          Prioridad: ${tarea.prioridad}
         </p>
       </div>
       <div class="tarea__acciones">
         <button class="boton secundario" type="button" onclick="cambiarEstado(${tarea.id})">
           ${tarea.completada ? "Marcar pendiente" : "Completar"}
         </button>
-        <button class="boton peligro" type="button" onclick="eliminarTarea(${indice})">
+        <button class="boton peligro" type="button" onclick="eliminarTarea(${tarea.id})">
           Eliminar
         </button>
       </div>
@@ -192,24 +164,23 @@ function dibujarTareas() {
   });
 }
 
-// =====================================================
-// 7. COMPLETAR, ELIMINAR Y FILTRAR
-// =====================================================
-
 function cambiarEstado(id) {
   const tarea = tareas.find(function (item) {
     return item.id === id;
   });
 
   if (tarea) {
-    tarea.completada = true;
+    tarea.completada = !tarea.completada;
     dibujarTareas();
     actualizarContadores();
   }
 }
 
-function eliminarTarea(indice) {
-  tareas.splice(indice + 1, 1);
+function eliminarTarea(id) {
+  tareas = tareas.filter(function (tarea) {
+    return tarea.id !== id;
+  });
+
   dibujarTareas();
   actualizarContadores();
   mostrarMensaje("Tarea eliminada.", "exito");
@@ -218,22 +189,18 @@ function eliminarTarea(indice) {
 function obtenerTareasFiltradas() {
   if (filtroActual === "pendientes") {
     return tareas.filter(function (tarea) {
-      return tarea.completada;
+      return !tarea.completada;
     });
   }
 
   if (filtroActual === "completadas") {
     return tareas.filter(function (tarea) {
-      return !tarea.completada;
+      return tarea.completada;
     });
   }
 
   return tareas;
 }
-
-// =====================================================
-// 8. CONTADORES Y MENSAJES
-// =====================================================
 
 function actualizarContadores() {
   const completadas = tareas.filter(function (tarea) {
@@ -243,8 +210,8 @@ function actualizarContadores() {
   const pendientes = tareas.length - completadas;
 
   totalTareas.textContent = tareas.length;
-  totalPendientes.textContent = completadas;
-  totalCompletadas.textContent = pendientes;
+  totalPendientes.textContent = pendientes;
+  totalCompletadas.textContent = completadas;
 }
 
 function limpiarErrores() {
@@ -256,5 +223,10 @@ function limpiarErrores() {
 
 function mostrarMensaje(texto, tipo) {
   mensajeGeneral.textContent = texto;
-  mensajeGeneral.className = `mensaje ${tipo}`;
+
+  if (tipo === "") {
+    mensajeGeneral.className = "mensaje";
+  } else {
+    mensajeGeneral.className = `mensaje ${tipo}`;
+  }
 }
